@@ -116,7 +116,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -- src
-          git add web_dist docs sardoinky.love
+          git add docs sardoinky.love
           if ! git diff --cached --quiet; then
             git commit -m "Build single-threaded web package [skip ci]"
             git pull --rebase --autostash origin main

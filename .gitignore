@@ -1,4 +1,5 @@
 node_modules/
 build/raw/
 build/decompiled/
+web_dist/
 .DS_Store
