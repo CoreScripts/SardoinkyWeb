@@ -311,7 +311,7 @@ def patch_sources(lua_files: list[str]) -> list[str]:
         text = re.sub(r'(?m)^[^\n]*:setMipmapFilter\([^\n]*', '-- mipmap filtering disabled for WebGL 1', text)
         if rel == "prefs.lua":
             # The CRT composite is a second full-screen shader pass; keep it opt-in on web.
-            text = re.sub(r'(?m)^(\s*)crt = true,$', r'\1crt = false,', text)
+            text = re.sub(r'(?m)^(\s*)crt = true(,?)$', r'\1crt = false\2', text)
         if text != original:
             write_lf(path, text)
             changed.append(rel)
