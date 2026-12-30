@@ -648,7 +648,7 @@ function var_0_0.load()
 	local function var_11_7(arg_19_0)
 		local var_19_0 = love.image.newImageData(arg_19_0)
 		local var_19_1 = love.graphics.newImage(var_19_0, {
-			mipmaps = true
+			mipmaps = false
 		})
 
 		var_0_0.spriteBounds[var_19_1] = var_0_4(var_19_0)
@@ -859,10 +859,10 @@ function var_0_0.load()
 		starburstRare = love.graphics.newImage("assets/sprites/ui/starburstrare.png"),
 		spark = (function()
 			local var_22_0 = love.graphics.newImage("assets/sprites/ui/spark.png", {
-				mipmaps = true
+				mipmaps = false
 			})
 
-			var_22_0:setMipmapFilter("linear")
+-- mipmap filtering disabled for WebGL 1
 
 			return var_22_0
 		end)(),
@@ -991,11 +991,11 @@ function var_0_0.load()
 		printerCell = var_0_12("assets/sprites/ui/printer_cell.png"),
 		bubble = love.graphics.newImage("assets/sprites/ui/bubble.png"),
 		bone = love.graphics.newImage("assets/sprites/ui/bone.png", {
-			mipmaps = true
+			mipmaps = false
 		}),
 		pickle = var_11_7("assets/sprites/fish/pickle.png"),
 		snowflake = love.graphics.newImage("assets/sprites/ui/snowiflakey.png", {
-			mipmaps = true
+			mipmaps = false
 		}),
 		frostBorder = love.graphics.newImage("assets/sprites/ui/frost_border.png"),
 		flecks = {

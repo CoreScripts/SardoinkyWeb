@@ -181,7 +181,7 @@ function var_0_2.art(arg_15_0)
 		var_0_2.biteOut(var_15_1, arg_15_0)
 
 		local var_15_2 = love.graphics.newImage(var_15_1, {
-			mipmaps = true
+			mipmaps = false
 		})
 
 		var_0_1.spriteBounds[var_15_2] = var_0_1.alphaBounds(var_15_1)
