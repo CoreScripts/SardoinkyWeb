@@ -99,6 +99,11 @@ jobs:
           ! find web_dist -name 'coi-serviceworker.js' -o -name 'love.worker.js' | grep .
           ! grep -R -E 'Cross-Origin-(Opener|Embedder)-Policy' web_dist
 
+      - name: Sync branch-published Pages directory
+        run: |
+          rm -rf docs
+          cp -r web_dist docs
+
       - name: Upload generated web package
         uses: actions/upload-artifact@v4
         with:
@@ -111,29 +116,33 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -- src
-          git add web_dist sardoinky.love
+          git add web_dist docs sardoinky.love
           if ! git diff --cached --quiet; then
             git commit -m "Build single-threaded web package [skip ci]"
             git pull --rebase --autostash origin main
             git push origin main
           fi
 
-      - name: Enable GitHub Pages
-        continue-on-error: true
+      - name: Check Pages publishing mode
+        id: pages
         run: |
-          curl -sS -X POST \
+          mode=$(curl -sS \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${{ github.token }}" \
             "https://api.github.com/repos/${{ github.repository }}/pages" \
-            -d '{"build_type":"workflow"}' || true
+            | python3 -c "import json,sys; print(json.load(sys.stdin).get('build_type','legacy'))" 2>/dev/null || echo legacy)
+          echo "build_type=$mode" >> "$GITHUB_OUTPUT"
 
       - uses: actions/configure-pages@v5
+        if: steps.pages.outputs.build_type == 'workflow'
 
       - name: Upload GitHub Pages artifact
+        if: steps.pages.outputs.build_type == 'workflow'
         uses: actions/upload-pages-artifact@v3
         with:
           path: web_dist/
 
       - name: Deploy to GitHub Pages
+        if: steps.pages.outputs.build_type == 'workflow'
         id: deployment
         uses: actions/deploy-pages@v4
