@@ -316,4 +316,6 @@ const html = `<!doctype html>
 
 fs.writeFileSync(file('index.html'), html);
 fs.writeFileSync(file('.nojekyll'), '');
+// love.js's stock page theme is not used by the shell written above.
+fs.rmSync(path.join(output, 'theme'), { recursive: true, force: true });
 console.log('Customized loading screen, canvas scaling, and web shell in web_dist/index.html');

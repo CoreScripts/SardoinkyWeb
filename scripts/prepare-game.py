@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 from pathlib import Path
 import re
 import shutil
@@ -407,6 +406,12 @@ def patch_sources(lua_files: list[str]) -> list[str]:
     write_lf(src / "web.lua", WEB_STUB)
     write_lf(src / "assets/shaders/swirl.glsl", SWIRL_SHADER)
     changed.append("assets/shaders/swirl.glsl")
+    # web.lua registers a package.preload stub for "platform", so the original module
+    # never loads in the browser build.
+    platform_module = src / "platform.lua"
+    if platform_module.exists():
+        platform_module.unlink()
+        changed.append("platform.lua")
     conf = '''function love.conf(t)
     t.identity = "sardoinky"
     t.title = "SARDOINKY"
@@ -458,19 +463,7 @@ def main() -> None:
     lua_files = make_src(original)
     changed = patch_sources(lua_files)
     package_src()
-    manifest = {
-        "original_sha256": hashlib.sha256(original.read_bytes()).hexdigest(),
-        "packaged_sha256": hashlib.sha256((ROOT / "sardoinky.love").read_bytes()).hexdigest(),
-        "lua_files": len(lua_files),
-        "patched_files": sorted(set(changed)),
-        "native_dependencies_omitted": [
-            "love.dll", "lua51.dll", "luasteam.dll", "steam_api64.dll", "SDL2.dll",
-            "OpenAL32.dll", "mpg123.dll", "msvcp120.dll", "msvcr120.dll",
-        ],
-    }
-    (ROOT / "build").mkdir(exist_ok=True)
-    (ROOT / "build" / "patch-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(json.dumps(manifest, indent=2))
+    print("Patched: " + ", ".join(sorted(set(changed))))
 
 
 if __name__ == "__main__":
