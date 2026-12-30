@@ -159,24 +159,42 @@ const html = `<!doctype html>
 
         // Saves live in the in-memory filesystem until they are pushed to IndexedDB.
         var persistTimer = 0;
-        function persist() {
+        var syncBusy = false;
+        var syncQueued = false;
+        var saveDirty = false;
+
+        function persist(force) {
+          if (!saveDirty && !force) return;
           if (typeof Module.syncfs !== 'function') return;
+          if (syncBusy) { syncQueued = true; return; }
+          saveDirty = false;
+          syncBusy = true;
           try {
-            Module.syncfs(function (error) { if (error && showLog) console.warn('save sync failed: ' + error); });
+            Module.syncfs(function (error) {
+              syncBusy = false;
+              if (error) {
+                saveDirty = true;
+                if (showLog) console.warn('save sync failed: ' + error);
+              }
+              if (syncQueued) { syncQueued = false; persist(false); }
+            });
           } catch (error) {
+            syncBusy = false;
+            saveDirty = true;
             if (showLog) console.warn('save sync threw: ' + ((error && error.message) || error));
           }
         }
         function schedulePersist() {
+          saveDirty = true;
           if (persistTimer) return;
-          persistTimer = setTimeout(function () { persistTimer = 0; persist(); }, 600);
+          persistTimer = setTimeout(function () { persistTimer = 0; persist(false); }, 600);
         }
-        window.addEventListener('pagehide', persist);
-        window.addEventListener('beforeunload', persist);
+        window.addEventListener('pagehide', function () { persist(true); });
+        window.addEventListener('beforeunload', function () { persist(true); });
         document.addEventListener('visibilitychange', function () {
-          if (document.visibilityState === 'hidden') persist();
+          if (document.visibilityState === 'hidden') persist(true);
         });
-        setInterval(persist, 15000);
+        setInterval(function () { persist(true); }, 20000);
 
         // Phones get a smaller backing store: the full-screen backdrop shader and the
         // canvas blit dominate mobile GPUs, and the canvas is CSS-scaled to the screen.
