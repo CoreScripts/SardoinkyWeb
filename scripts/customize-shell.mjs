@@ -12,8 +12,12 @@ const dataHash = crypto.createHash('sha256').update(fs.readFileSync(file('game.d
 let gameJs = fs.readFileSync(file('game.js'), 'utf8');
 if (gameJs.includes("var REMOTE_PACKAGE_BASE = 'game.data';")) {
   gameJs = gameJs.replace("var REMOTE_PACKAGE_BASE = 'game.data';", `var REMOTE_PACKAGE_BASE = 'game.data?v=${dataHash}';`);
-  fs.writeFileSync(file('game.js'), gameJs);
 }
+// emscripten's preload cache (IndexedDB) keys on this uuid. It is random per build, so it
+// would miss after every deploy and re-download the whole ~49 MB package; derive it from
+// the package itself instead.
+gameJs = gameJs.replace(/"package_uuid":"[^"]*"/, `"package_uuid":"sardoinky-${dataHash}"`);
+fs.writeFileSync(file('game.js'), gameJs);
 const gameJsHash = crypto.createHash('sha256').update(fs.readFileSync(file('game.js'))).digest('hex').slice(0, 12);
 
 // love.js only pushes the save files to IndexedDB from a beforeunload handler, which

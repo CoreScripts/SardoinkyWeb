@@ -440,10 +440,16 @@ end
 
 def package_src() -> None:
     output = ROOT / "sardoinky.love"
+    # Fixed timestamps keep the archive byte-identical between builds, so the browser's
+    # cached copy of the game package stays valid after unrelated page deploys.
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for path in sorted((ROOT / "src").rglob("*")):
-            if path.is_file():
-                zf.write(path, path.relative_to(ROOT / "src").as_posix())
+            if not path.is_file():
+                continue
+            info = zipfile.ZipInfo(path.relative_to(ROOT / "src").as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, path.read_bytes(), compresslevel=6)
 
 
 def main() -> None:
