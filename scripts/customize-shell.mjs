@@ -131,6 +131,15 @@ const html = `<!doctype html>
           console[kind] = function () { append(kind, arguments); original.apply(console, arguments); };
         });
 
+        window.addEventListener('error', function (event) {
+          var message = event.message || String(event.error);
+          showError(message);
+          if (showLog) {
+            logBox.textContent += '[uncaught] ' + message + ((event.error && event.error.stack) ? ' :: ' + event.error.stack : '') + '\\n';
+            logBox.scrollTop = logBox.scrollHeight;
+          }
+        });
+
         // Auto-scale: fit the canvas into the viewport at its own aspect ratio.
         function fitCanvas() {
           var cw = canvas.width, ch = canvas.height;
