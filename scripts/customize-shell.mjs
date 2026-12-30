@@ -1,9 +1,26 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const output = path.resolve('web_dist');
 const indexPath = path.join(output, 'index.html');
 let html = fs.readFileSync(indexPath, 'utf8');
+
+// GitHub Pages caches assets aggressively and cannot send custom headers. Stamp the
+// data/package/script URLs with a content hash so a cached game.js never pairs with a
+// different game.data (which makes LÖVE see a truncated .love archive).
+const dataHash = crypto.createHash('sha256')
+  .update(fs.readFileSync(path.join(output, 'game.data')))
+  .digest('hex').slice(0, 12);
+const gameJsPath = path.join(output, 'game.js');
+let gameJs = fs.readFileSync(gameJsPath, 'utf8');
+if (gameJs.includes("var REMOTE_PACKAGE_BASE = 'game.data';")) {
+  gameJs = gameJs.replace("var REMOTE_PACKAGE_BASE = 'game.data';", `var REMOTE_PACKAGE_BASE = 'game.data?v=${dataHash}';`);
+  fs.writeFileSync(gameJsPath, gameJs);
+}
+const gameJsHash = crypto.createHash('sha256').update(fs.readFileSync(gameJsPath)).digest('hex').slice(0, 12);
+html = html.replace('src="game.js"', `src="game.js?v=${gameJsHash}"`);
+html = html.replace('src="love.js"', 'src="love.js?v=11.4.1"');
 
 const style = `
     <style>
