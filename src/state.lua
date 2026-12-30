@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 local var_0_1 = {}
 
 function var_0_0.onChange(arg_1_0)

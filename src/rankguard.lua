@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 
 var_0_0.FORMAT = 1
 var_0_0.SEALED = {

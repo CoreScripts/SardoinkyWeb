@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 local var_0_1 = 0.25
 
 var_0_0.VALUE_STEP = var_0_1

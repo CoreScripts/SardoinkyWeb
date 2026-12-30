@@ -1,4 +1,4 @@
-﻿local var_0_0 = {
+local var_0_0 = {
 	available = false
 }
 local var_0_1 = "4778330"

@@ -1,4 +1,4 @@
-﻿return {
+return {
 	bench = {
 		set_complete = "ZESTAW KOMPLETNY",
 		hint_pull = "CIĄGNIJ",

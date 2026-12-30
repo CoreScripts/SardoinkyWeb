@@ -1,4 +1,4 @@
-﻿return {
+return {
 	isWeb = love.system.getOS() == "Web",
 	isSteamDeck = os.getenv("SteamDeck") ~= nil,
 	isDev = (function()

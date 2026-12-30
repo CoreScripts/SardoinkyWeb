@@ -1,4 +1,4 @@
-﻿return {
+return {
 	node = {
 		root = {
 			name = "명찰",

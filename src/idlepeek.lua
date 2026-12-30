@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("shrimpface")
+local var_0_0 = require("shrimpface")
 local var_0_1 = {}
 
 var_0_1.IDLE = 180

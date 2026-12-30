@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("resources")
+local var_0_0 = require("resources")
 local var_0_1 = require("viewport")
 local var_0_2 = require("prefs")
 local var_0_3 = require("fish")

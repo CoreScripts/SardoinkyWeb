@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("util")
+local var_0_0 = require("util")
 local var_0_1 = require("fish")
 local var_0_2 = {
 	ROT_K = 90,

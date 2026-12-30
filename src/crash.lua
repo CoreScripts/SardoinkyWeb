@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 local var_0_1 = require("version")
 local var_0_2 = "https://discord.gg/Jy8tv6Tfrw"
 local var_0_3 = "discord.gg/Jy8tv6Tfrw"

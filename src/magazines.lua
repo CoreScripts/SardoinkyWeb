@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("state")
+local var_0_0 = require("state")
 local var_0_1 = require("kvfile")
 local var_0_2 = require("util")
 local var_0_3 = {}

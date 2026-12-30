@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("util")
+local var_0_0 = require("util")
 local var_0_1 = require("resources")
 local var_0_2 = require("input")
 local var_0_3 = require("pointer")

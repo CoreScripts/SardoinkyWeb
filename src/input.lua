@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 local var_0_1 = require("platform").isSteamDeck
 local var_0_2 = var_0_1 and 196 or 16
 local var_0_3 = 0.5

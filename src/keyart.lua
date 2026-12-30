@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("background")
+local var_0_0 = require("background")
 local var_0_1 = require("viewport")
 local var_0_2 = require("util")
 local var_0_3 = {}

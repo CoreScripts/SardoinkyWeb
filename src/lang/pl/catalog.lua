@@ -1,4 +1,4 @@
-﻿return {
+return {
 	catalog = {
 		page = "STRONA #1# / #2#",
 		tab_stats = "STATYSTYKI",

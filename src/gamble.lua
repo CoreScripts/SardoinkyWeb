@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("state")
+local var_0_0 = require("state")
 local var_0_1 = {}
 
 var_0_1.NOT_IN_DEMO = false

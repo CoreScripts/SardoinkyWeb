@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("resources")
+local var_0_0 = require("resources")
 local var_0_1 = {}
 
 var_0_1.CLICK_SCALE = 2.5

@@ -1,4 +1,4 @@
-﻿return {
+return {
 	achievement = {
 		first_crack = {
 			name = "第一声啵",

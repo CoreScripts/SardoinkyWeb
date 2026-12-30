@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("fish")
+local var_0_0 = require("fish")
 local var_0_1 = require("cases")
 local var_0_2 = require("signatures")
 local var_0_3 = require("stickers")

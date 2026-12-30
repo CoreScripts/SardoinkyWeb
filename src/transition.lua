@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("viewport")
+local var_0_0 = require("viewport")
 local var_0_1 = require("scenes")
 local var_0_2 = require("util")
 local var_0_3 = require("resources")

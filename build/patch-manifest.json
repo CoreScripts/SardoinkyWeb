@@ -1,6 +1,6 @@
 {
   "original_sha256": "b4e02f9fac88c0d467f13bc102f2fc01234c541d303129cec1a642141116a19c",
-  "packaged_sha256": "afdf0bcb180f10e41e999ebaa089ef615c1ecf3e295155205f38fca4723cd1f3",
+  "packaged_sha256": "ccb04a421892a0b658708d4804ae132d084238ee946e924b59ef7ab949410182",
   "lua_files": 185,
   "patched_files": [
     "conf.lua",

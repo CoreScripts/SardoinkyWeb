@@ -1,4 +1,4 @@
-﻿return {
+return {
 	catalog = {
 		page = "第 #1# / #2# 页",
 		tab_stats = "统计",

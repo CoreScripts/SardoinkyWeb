@@ -1,4 +1,4 @@
-﻿return {
+return {
 	common = {
 		cash = "CASH",
 		nevermind = "됐어",

@@ -1,4 +1,4 @@
-﻿return {
+return {
 	species = {
 		["TRIPOD FISH"] = "tripod_fish",
 		["CANDY CANE"] = "candy_cane",

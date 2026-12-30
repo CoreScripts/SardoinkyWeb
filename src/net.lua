@@ -1,4 +1,4 @@
-﻿local var_0_0 = {
+local var_0_0 = {
 	started = false,
 	active = false,
 	NOT_IN_DEMO = true,

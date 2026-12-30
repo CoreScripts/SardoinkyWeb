@@ -1,4 +1,4 @@
-﻿local var_0_0 = require("util")
+local var_0_0 = require("util")
 local var_0_1 = require("sketch")
 local var_0_2 = require("fish")
 local var_0_3 = require("tin")

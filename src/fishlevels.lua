@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 local var_0_1 = 5
 
 function var_0_0.xpForLevel(arg_1_0)

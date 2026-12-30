@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 
 var_0_0.BRONZE, var_0_0.SILVER, var_0_0.GOLD = 1, 2, 3
 

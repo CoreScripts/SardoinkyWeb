@@ -1,4 +1,4 @@
-﻿local var_0_0 = {}
+local var_0_0 = {}
 local var_0_1 = 16
 local var_0_2 = 26
 local var_0_3 = 0.25

@@ -1,4 +1,4 @@
-﻿return {
+return {
 	bench = {
 		set_complete = "套组集齐！",
 		hint_pull = "拉",

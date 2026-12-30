@@ -1,4 +1,4 @@
-﻿return {
+return {
 	stall = {
 		lv_max = "MAX",
 		lvl = "POZ. #1#",
