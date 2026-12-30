@@ -14,7 +14,7 @@ local var_0_5 = {
 	resH = 720,
 	crtStrength = 0.67,
 	masterVolume = 1,
-	crt = true
+	crt = false
 }
 
 local function var_0_6(arg_1_0)
