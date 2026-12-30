@@ -48,24 +48,44 @@ if love and love.window and love.window.showMessageBox then
     end
 end
 
--- The web shell picks a backing-store size for the device and passes it as --res WxH.
--- Phones get a smaller canvas: the full-screen passes cost the most there, and the
+-- Phones get a smaller backing store: the full-screen passes cost the most there, and the
 -- page scales the canvas up to the viewport anyway.
 do
-    local target
+    local function pickSize()
+        local target
 
-    if type(arg) == "table" then
-        for index = 1, #arg do
-            if arg[index] == "--res" and type(arg[index + 1]) == "string" then
-                target = arg[index + 1]
+        if type(arg) == "table" then
+            for index = 1, #arg do
+                if arg[index] == "--res" and type(arg[index + 1]) == "string" then
+                    target = arg[index + 1]
+                end
             end
         end
+
+        local width, height = (target or ""):match("^(%d+)x(%d+)$")
+        width, height = tonumber(width), tonumber(height)
+
+        if not width or not height then
+            local ok, screenWidth, screenHeight = pcall(love.window.getDesktopDimensions)
+
+            if not ok or not screenWidth or not screenHeight or screenWidth <= 0 or screenHeight <= 0 then
+                return nil
+            end
+
+            width = math.max(640, math.min(1280, math.floor(math.min(screenWidth, screenHeight) * 1.5 + 0.5)))
+            height = math.floor(width * 9 / 16 + 0.5)
+        end
+
+        if width < 320 or height < 180 then
+            return nil
+        end
+
+        return width, height
     end
 
-    local width, height = (target or ""):match("^(%d+)x(%d+)$")
-    width, height = tonumber(width), tonumber(height)
+    local width, height = pickSize()
 
-    if width and height and width >= 320 and height >= 180 and love and love.timer and love.timer.step then
+    if width and height and love and love.timer and love.timer.step then
         local applied = false
         local step = love.timer.step
 
@@ -89,6 +109,8 @@ do
 
             return step(...)
         end
+    else
+        print("[web] render size unchanged at " .. love.graphics.getWidth() .. "x" .. love.graphics.getHeight())
     end
 end
 
