@@ -63,6 +63,7 @@
         var ENGINE_SHARE = 20;
         var DATA_SHARE = 72;
         var FIRST_FRAME_MARKER = 'first frame presented';
+        var SAVE_MARKER = '[web] files changed';
         var started = false;
 
         function setProgress(percent, text) {
@@ -91,6 +92,7 @@
             logBox.scrollTop = logBox.scrollHeight;
           }
           if (text.indexOf(FIRST_FRAME_MARKER) !== -1) hideLoader();
+          if (text.indexOf(SAVE_MARKER) !== -1) schedulePersist();
           if (/Error:|stack traceback|Syntax error|assertion failed/i.test(text)) showError(text);
         }
 
@@ -124,6 +126,27 @@
           loader.classList.add('done');
           setTimeout(function () { loader.style.display = 'none'; }, 450);
         }
+
+        // Saves live in the in-memory filesystem until they are pushed to IndexedDB.
+        var persistTimer = 0;
+        function persist() {
+          if (typeof Module.syncfs !== 'function') return;
+          try {
+            Module.syncfs(function (error) { if (error && showLog) console.warn('save sync failed: ' + error); });
+          } catch (error) {
+            if (showLog) console.warn('save sync threw: ' + ((error && error.message) || error));
+          }
+        }
+        function schedulePersist() {
+          if (persistTimer) return;
+          persistTimer = setTimeout(function () { persistTimer = 0; persist(); }, 600);
+        }
+        window.addEventListener('pagehide', persist);
+        window.addEventListener('beforeunload', persist);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'hidden') persist();
+        });
+        setInterval(persist, 15000);
 
         // Phones get a smaller backing store: the full-screen backdrop shader and the
         // canvas blit dominate mobile GPUs, and the canvas is CSS-scaled to the screen.
@@ -213,7 +236,7 @@
         Promise.all([engineReady, packageReady]).then(function (results) {
           if (results[0]) Module.wasmBinary = results[0];
           setProgress(ENGINE_SHARE, 'Loading game…');
-          return loadScript('love.js?v=12db012a5cf4');
+          return loadScript('love.js?v=9dbd981701ac');
         }).then(function () {
           window.Love(Module);
         }).catch(function (error) {
@@ -238,6 +261,6 @@
         }, false);
       })();
     </script>
-    <script src="game.js?v=8c70d0a1d4bd" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
+    <script src="game.js?v=f1b750f593d8" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
   </body>
 </html>
