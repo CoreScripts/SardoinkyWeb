@@ -10,11 +10,14 @@
     <link rel="stylesheet" type="text/css" href="theme/love.css">
   
     <style>
-      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-      body { background: #101820; display: flex; align-items: center; justify-content: center; }
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #101820; }
+      body { display: flex; align-items: center; justify-content: center; }
       center { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+      center > div { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
       h1, footer { display: none !important; }
-      #canvas { display: block; margin: 0 auto; touch-action: none; outline: none; }
+      #canvas { display: block; margin: auto; touch-action: none; outline: none;
+        width: auto !important; height: auto !important;
+        max-width: 100vw; max-height: 100vh; }
       #loadingCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; }
       #web-error { display: none; position: fixed; inset: 1rem; z-index: 5; overflow: auto;
         padding: 1rem; background: #300; color: #fff; white-space: pre-wrap; font: 14px/1.4 monospace; }
@@ -122,19 +125,8 @@
     <pre id="web-error"></pre>
     <script>
       (() => {
-        const canvas = document.getElementById('canvas');
-        function fitCanvas() {
-          const width = canvas.width || 1920;
-          const height = canvas.height || 1080;
-          const scale = Math.min(window.innerWidth / width, window.innerHeight / height);
-          canvas.style.width = Math.max(1, Math.floor(width * scale)) + 'px';
-          canvas.style.height = Math.max(1, Math.floor(height * scale)) + 'px';
-        }
-        window.addEventListener('resize', fitCanvas);
-        window.addEventListener('orientationchange', fitCanvas);
-        new MutationObserver(fitCanvas).observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
-        fitCanvas();
         document.addEventListener('touchmove', event => event.preventDefault(), { passive: false });
+        document.addEventListener('gesturestart', event => event.preventDefault());
         function showError(message) {
           const box = document.getElementById('web-error');
           box.style.display = 'block';

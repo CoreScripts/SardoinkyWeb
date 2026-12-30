@@ -11,5 +11,7 @@ function love.conf(t)
     t.window.minheight = 450
     t.window.resizable = false
     t.window.fullscreen = false
+    t.window.highdpi = false
+    t.window.usedpiscale = false
     t.window.vsync = 1
 end
