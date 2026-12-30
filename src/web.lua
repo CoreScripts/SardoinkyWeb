@@ -47,3 +47,32 @@ if love and love.window and love.window.showMessageBox then
         return 1
     end
 end
+
+if love and love.graphics then
+    local ok, renderer, version, vendor = pcall(love.graphics.getRendererInfo)
+    if ok then
+        print("[web] renderer: " .. tostring(renderer) .. " / " .. tostring(version) .. " / " .. tostring(vendor))
+    end
+    for _, name in ipairs({"newImage", "newCanvas", "newShader", "newFont"}) do
+        local original = love.graphics[name]
+        if original then
+            love.graphics[name] = function(...)
+                local n = select("#", ...)
+                local args = {...}
+                local result = {pcall(original, unpack(args, 1, n))}
+                if not result[1] then
+                    local parts = {}
+                    for index = 1, n do
+                        local value = args[index]
+                        parts[#parts + 1] = type(value) == "string" and ('"' .. value .. '"') or type(value)
+                    end
+                    print("[web] " .. name .. " failed: " .. tostring(result[2]))
+                    print("[web] args(" .. n .. "): " .. table.concat(parts, ", "))
+                    print(debug.traceback("", 2))
+                    error(result[2], 0)
+                end
+                return unpack(result, 2, #result)
+            end
+        end
+    end
+end
