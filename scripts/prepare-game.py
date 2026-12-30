@@ -158,6 +158,20 @@ if love and love.window and love.window.showMessageBox then
     end
 end
 
+-- The web shell keeps its loading bar up until the game has actually presented a frame.
+do
+    local present = love.graphics.present
+    local announced = false
+    love.graphics.present = function(...)
+        local result = present(...)
+        if not announced then
+            announced = true
+            print("[web] first frame presented")
+        end
+        return result
+    end
+end
+
 if love and love.graphics then
     local ok, renderer, version, vendor = pcall(love.graphics.getRendererInfo)
     if ok then
@@ -189,6 +203,96 @@ end
 '''
 
 
+# The backdrop swirl runs full-screen every frame. The shipped shader sums five
+# four-octave noise fields (80 corner hashes per pixel); two octaves keep the same
+# banded look and amplitude at half the per-pixel cost.
+SWIRL_SHADER = r'''extern number time;
+extern vec2 screen_size;
+extern vec4 pale_band;
+extern vec4 dark_band;
+extern number band_count;
+extern number warp;
+extern number drift;
+extern number churn;
+extern number edge_glow;
+extern number chunk;
+extern vec2 parallax_offset;
+
+float cellHash(vec2 cell) {
+    cell = mod(cell, 64.0);
+    float foldA = fract(cell.x * 0.1213 + cell.y * 0.4719 + 0.137);
+    float foldB = fract(cell.y * 0.1937 + cell.x * 0.3271 + 0.611);
+    float mixed = fract(foldA * (foldB * 53.9 + 17.3));
+    return fract(mixed * (foldA + 3.71) * 29.3 + foldB);
+}
+
+vec2 cornerSlope(vec2 cell) {
+    float slopeHash = cellHash(cell);
+    return vec2(slopeHash, fract(slopeHash * 13.37 + 0.29)) * 2.0 - 1.0;
+}
+
+float gradientNoise(vec2 point) {
+    vec2 cell    = floor(point);
+    vec2 cellPos = fract(point);
+    vec2 fade    = cellPos * cellPos * cellPos * (cellPos * (cellPos * 6.0 - 15.0) + 10.0);
+    float corner00 = dot(cornerSlope(cell),                  cellPos);
+    float corner10 = dot(cornerSlope(cell + vec2(1.0, 0.0)), cellPos - vec2(1.0, 0.0));
+    float corner01 = dot(cornerSlope(cell + vec2(0.0, 1.0)), cellPos - vec2(0.0, 1.0));
+    float corner11 = dot(cornerSlope(cell + vec2(1.0, 1.0)), cellPos - vec2(1.0, 1.0));
+    return mix(mix(corner00, corner10, fade.x), mix(corner01, corner11, fade.x), fade.y);
+}
+
+float layered(vec2 point) {
+    float total = 0.5 * gradientNoise(point);
+    point = vec2(point.x * 0.8 - point.y * 0.6,
+                 point.x * 0.6 + point.y * 0.8) * 2.03 + vec2(17.3, -9.1);
+    return total + 0.25 * gradientNoise(point);
+}
+
+vec4 effect(vec4 color, Image image, vec2 uv, vec2 screenPos) {
+    float pixelSize = length(screen_size) / chunk;
+    vec2 snappedUv  = floor(screenPos / pixelSize) * pixelSize / screen_size;
+
+    float screenAspect = screen_size.x / screen_size.y;
+    vec2 fieldPos = (snappedUv - 0.5) * vec2(screenAspect, 1.0) * 3.0;
+    fieldPos += parallax_offset * 0.45;
+
+    float clock = time;
+    float bend  = warp * 3.4;
+
+    vec2 coarseFlow = vec2(
+        layered(fieldPos + vec2(clock * drift * 0.08, -clock * drift * 0.05)),
+        layered(fieldPos.yx + vec2(13.1 - clock * drift * 0.06, -4.7 + clock * drift * 0.07))
+    );
+    vec2 curledPos = fieldPos + bend * vec2(-coarseFlow.y, coarseFlow.x);
+
+    vec2 fineFlow = vec2(
+        layered(curledPos * 1.15 + vec2(-7.4 + clock * churn * 0.025, 3.3)),
+        layered(curledPos * 1.15 + vec2(4.6, 11.8 - clock * churn * 0.03))
+    );
+
+    float raw = clamp(layered(fieldPos + bend * (fineFlow + 0.5 * coarseFlow)) * 0.5 + 0.5, 0.0, 1.0);
+    float posterized = raw;
+
+    float levels = max(floor(band_count + 1.0), 2.0);
+    posterized = floor(posterized * levels) / (levels - 1.0);
+
+    float bandEdge = fract(raw * levels);
+    float outline = (1.0 - smoothstep(0.0, 0.22, bandEdge))
+                  + (1.0 - smoothstep(0.78, 1.0, 1.0 - bandEdge));
+    outline = clamp(outline, 0.0, 1.0);
+
+    vec4 result = mix(dark_band, pale_band, step(0.5, posterized));
+
+    result.rgb *= 1.0 - outline * 0.85;
+    result.rgb += pale_band.rgb * outline * edge_glow * 0.4;
+
+    result.a = color.a;
+    return result;
+}
+'''
+
+
 def write_lf(path: Path, text: str) -> None:
     with path.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
@@ -205,10 +309,15 @@ def patch_sources(lua_files: list[str]) -> list[str]:
         # WebGL 1 cannot generate mipmaps for non-power-of-two textures.
         text = re.sub(r'mipmaps\s*=\s*true', 'mipmaps = false', text)
         text = re.sub(r'(?m)^[^\n]*:setMipmapFilter\([^\n]*', '-- mipmap filtering disabled for WebGL 1', text)
+        if rel == "prefs.lua":
+            # The CRT composite is a second full-screen shader pass; keep it opt-in on web.
+            text = re.sub(r'(?m)^(\s*)crt = true,$', r'\1crt = false,', text)
         if text != original:
             write_lf(path, text)
             changed.append(rel)
     write_lf(src / "web.lua", WEB_STUB)
+    write_lf(src / "assets/shaders/swirl.glsl", SWIRL_SHADER)
+    changed.append("assets/shaders/swirl.glsl")
     conf = '''function love.conf(t)
     t.identity = "sardoinky"
     t.title = "SARDOINKY"
@@ -216,8 +325,8 @@ def patch_sources(lua_files: list[str]) -> list[str]:
     t.console = false
     t.window.title = "SARDOINKY"
     t.window.icon = "assets/icon.png"
-    t.window.width = 1920
-    t.window.height = 1080
+    t.window.width = 1280
+    t.window.height = 720
     t.window.minwidth = 800
     t.window.minheight = 450
     t.window.resizable = false

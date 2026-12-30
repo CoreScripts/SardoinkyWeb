@@ -3,79 +3,255 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const output = path.resolve('web_dist');
-const indexPath = path.join(output, 'index.html');
-let html = fs.readFileSync(indexPath, 'utf8');
+const file = (name) => path.join(output, name);
 
 // GitHub Pages caches assets aggressively and cannot send custom headers. Stamp the
 // data/package/script URLs with a content hash so a cached game.js never pairs with a
 // different game.data (which makes LÖVE see a truncated .love archive).
-const dataHash = crypto.createHash('sha256')
-  .update(fs.readFileSync(path.join(output, 'game.data')))
-  .digest('hex').slice(0, 12);
-const gameJsPath = path.join(output, 'game.js');
-let gameJs = fs.readFileSync(gameJsPath, 'utf8');
+const dataHash = crypto.createHash('sha256').update(fs.readFileSync(file('game.data'))).digest('hex').slice(0, 12);
+let gameJs = fs.readFileSync(file('game.js'), 'utf8');
 if (gameJs.includes("var REMOTE_PACKAGE_BASE = 'game.data';")) {
   gameJs = gameJs.replace("var REMOTE_PACKAGE_BASE = 'game.data';", `var REMOTE_PACKAGE_BASE = 'game.data?v=${dataHash}';`);
-  fs.writeFileSync(gameJsPath, gameJs);
+  fs.writeFileSync(file('game.js'), gameJs);
 }
-const gameJsHash = crypto.createHash('sha256').update(fs.readFileSync(gameJsPath)).digest('hex').slice(0, 12);
-html = html.replace('src="game.js"', `src="game.js?v=${gameJsHash}"`);
-html = html.replace('src="love.js"', 'src="love.js?v=11.4.1"');
+const gameJsHash = crypto.createHash('sha256').update(fs.readFileSync(file('game.js'))).digest('hex').slice(0, 12);
+const loveJsHash = crypto.createHash('sha256').update(fs.readFileSync(file('love.js'))).digest('hex').slice(0, 12);
+const loveWasmHash = crypto.createHash('sha256').update(fs.readFileSync(file('love.wasm'))).digest('hex').slice(0, 12);
 
-const style = `
+const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#101820">
+    <title>SARDOINKY</title>
     <style>
-      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #101820; }
-      body { display: flex; align-items: center; justify-content: center; }
-      center { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-      center > div { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
-      h1, footer { display: none !important; }
-      #canvas { display: block; margin: auto; touch-action: none; outline: none;
-        width: auto !important; height: auto !important;
-        max-width: 100vw; max-height: 100vh; }
-      #loadingCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; }
-      #web-error { display: none; position: fixed; inset: 1rem; z-index: 5; overflow: auto;
-        padding: 1rem; background: #300; color: #fff; white-space: pre-wrap; font: 14px/1.4 monospace; }
-    </style>`;
-html = html.replace('</head>', `${style}\n  </head>`);
+      :root { color-scheme: dark; }
+      html, body { margin: 0; height: 100%; background: #101820; overflow: hidden; }
+      body {
+        position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none; touch-action: none;
+      }
+      #canvas { display: block; touch-action: none; outline: none; visibility: hidden; background: #000; }
+      #canvas.ready { visibility: visible; }
+      #loader {
+        position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 16px; padding: 24px;
+        box-sizing: border-box; background: #101820; color: #cfe0eb; transition: opacity .35s ease;
+      }
+      #loader.done { opacity: 0; pointer-events: none; }
+      #loader-title { font-size: 19px; font-weight: 700; letter-spacing: .3em; text-indent: .3em; color: #e9f2f8; opacity: .85; }
+      #loader-bar { width: min(300px, 70vw); height: 6px; border-radius: 999px; background: #223140; overflow: hidden; }
+      #loader-fill { width: 0%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3d8fb4, #8ec3e3); transition: width .18s ease-out; }
+      #loader-status { min-height: 1.2em; font-size: 13px; opacity: .72; text-align: center; }
+      #web-error { display: none; position: fixed; inset: 8px; z-index: 6; overflow: auto; margin: 0;
+        padding: 12px; border-radius: 8px; background: #320c0c; color: #ffdede; white-space: pre-wrap;
+        font: 12px/1.45 ui-monospace, Menlo, monospace; }
+      #web-log { display: none; position: fixed; left: 0; top: 0; z-index: 7; max-width: 100vw;
+        max-height: 45vh; overflow: auto; margin: 0; padding: 6px; background: rgba(0, 0, 0, .82);
+        color: #9f9; font: 11px/1.3 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
 
-const script = `
+    <div id="loader" role="status" aria-live="polite">
+      <div id="loader-title">SARDOINKY</div>
+      <div id="loader-bar"><div id="loader-fill"></div></div>
+      <div id="loader-status">Loading…</div>
+    </div>
+
     <pre id="web-error"></pre>
-    <pre id="web-log" style="display:none;position:fixed;left:0;top:0;z-index:9;max-width:100vw;max-height:45vh;overflow:auto;margin:0;padding:6px;background:rgba(0,0,0,.8);color:#9f9;font:11px/1.3 monospace;white-space:pre-wrap;"></pre>
+    <pre id="web-log"></pre>
+
     <script>
-      (() => {
-        document.addEventListener('touchmove', event => event.preventDefault(), { passive: false });
-        document.addEventListener('gesturestart', event => event.preventDefault());
-        function showError(message) {
-          const box = document.getElementById('web-error');
-          box.style.display = 'block';
-          box.textContent += message + '\\n';
-        }
-        window.addEventListener('error', event => showError(event.message || String(event.error)));
-        window.addEventListener('unhandledrejection', event => showError(String(event.reason)));
-        const logBox = document.getElementById('web-log');
-        const showLog = new URLSearchParams(location.search).has('debug');
+      (function () {
+        'use strict';
+
+        var canvas = document.getElementById('canvas');
+        var loader = document.getElementById('loader');
+        var loaderFill = document.getElementById('loader-fill');
+        var loaderStatus = document.getElementById('loader-status');
+        var errorBox = document.getElementById('web-error');
+        var logBox = document.getElementById('web-log');
+        var showLog = new URLSearchParams(location.search).has('debug');
         if (showLog) logBox.style.display = 'block';
+
+        // Share of the progress bar spent on each download stage.
+        var ENGINE_SHARE = 20;
+        var DATA_SHARE = 72;
+        var FIRST_FRAME_MARKER = 'first frame presented';
+        var started = false;
+
+        function setProgress(percent, text) {
+          var value = Math.max(0, Math.min(100, percent));
+          loaderFill.style.width = value.toFixed(1) + '%';
+          if (text) loaderStatus.textContent = text;
+        }
+
+        function showError(message) {
+          errorBox.style.display = 'block';
+          errorBox.textContent += message + '\\n';
+        }
+
         function append(kind, args) {
-          let text;
-          try { text = Array.prototype.map.call(args, a => typeof a === 'string' ? a : (a && a.stack) || JSON.stringify(a)).join(' '); }
-          catch (e) { text = String(args[0]); }
+          var text;
+          try {
+            text = Array.prototype.map.call(args, function (a) {
+              return typeof a === 'string' ? a : (a && a.stack) || JSON.stringify(a);
+            }).join(' ');
+          } catch (e) {
+            text = String(args[0]);
+          }
           if (!text) return;
-          if (showLog) { logBox.textContent += '[' + kind + '] ' + text + '\\n'; logBox.scrollTop = logBox.scrollHeight; }
+          if (showLog) {
+            logBox.textContent += '[' + kind + '] ' + text + '\\n';
+            logBox.scrollTop = logBox.scrollHeight;
+          }
+          if (text.indexOf(FIRST_FRAME_MARKER) !== -1) hideLoader();
           if (/Error:|stack traceback|Syntax error|assertion failed/i.test(text)) showError(text);
         }
-        ['log', 'warn', 'error'].forEach(kind => {
-          const orig = console[kind].bind(console);
-          console[kind] = function () { append(kind, arguments); orig.apply(console, arguments); };
+
+        ['log', 'warn', 'error'].forEach(function (kind) {
+          var original = console[kind].bind(console);
+          console[kind] = function () { append(kind, arguments); original.apply(console, arguments); };
         });
-        if (window.Module) {
-          const origPrint = Module.print;
-          Module.print = function (text) { append('out', [text]); if (origPrint) origPrint(text); };
-          const origErr = Module.printErr;
-          Module.printErr = function (text) { append('err', [text]); if (origErr) origErr(text); };
+
+        // Auto-scale: fit the canvas into the viewport at its own aspect ratio.
+        function fitCanvas() {
+          var cw = canvas.width, ch = canvas.height;
+          if (!cw || !ch || (cw === 300 && ch === 150)) return;
+          var vw = document.documentElement.clientWidth || window.innerWidth;
+          var vh = document.documentElement.clientHeight || window.innerHeight;
+          if (!vw || !vh) return;
+          var scale = Math.min(vw / cw, vh / ch);
+          canvas.style.width = Math.round(cw * scale) + 'px';
+          canvas.style.height = Math.round(ch * scale) + 'px';
+          if (started) canvas.classList.add('ready');
         }
+        window.addEventListener('resize', fitCanvas);
+        window.addEventListener('orientationchange', function () { setTimeout(fitCanvas, 150); });
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas);
+
+        function hideLoader() {
+          if (started) return;
+          started = true;
+          setProgress(100, 'Ready');
+          fitCanvas();
+          canvas.classList.add('ready');
+          loader.classList.add('done');
+          setTimeout(function () { loader.style.display = 'none'; }, 450);
+        }
+
+        var Module = {
+          arguments: ['./game.love'],
+          INITIAL_MEMORY: 134217728,
+          canvas: canvas,
+          print: function (text) { append('out', [text]); },
+          printErr: function (text) { append('err', [text]); },
+          setStatus: function (text) {
+            if (!text) return;
+            var pair = /\\((\\d+)\\/(\\d+)\\)/.exec(text);
+            if (text.indexOf('Downloading data') === 0) {
+              if (pair) {
+                var fraction = Number(pair[1]) / Math.max(1, Number(pair[2]));
+                setProgress(ENGINE_SHARE + fraction * DATA_SHARE, 'Loading game… ' + Math.round(fraction * 100) + '%');
+              } else {
+                setProgress(ENGINE_SHARE, 'Loading game…');
+              }
+              return;
+            }
+            if (text.indexOf('Preparing') === 0) {
+              setProgress(ENGINE_SHARE + DATA_SHARE + 4, 'Starting game…');
+              return;
+            }
+            if (text.indexOf('Downloading') === 0) setProgress(ENGINE_SHARE * 0.5, 'Loading game…');
+          },
+          totalDependencies: 0,
+          remainingDependencies: 0,
+          monitorRunDependencies: function (left) {
+            this.remainingDependencies = left;
+            if (left === 0) setProgress(ENGINE_SHARE + DATA_SHARE + 4, 'Starting game…');
+          }
+        };
+        window.Module = Module;
+
+        function fetchWithProgress(url, onProgress) {
+          return new Promise(function (resolve, reject) {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', url, true);
+            xhr.responseType = 'arraybuffer';
+            xhr.onprogress = function (event) {
+              if (event.lengthComputable && event.total) onProgress(Math.min(1, event.loaded / event.total));
+            };
+            xhr.onload = function () {
+              if (xhr.status === 200 || xhr.status === 304 || (xhr.status === 0 && xhr.response)) {
+                onProgress(1);
+                resolve(xhr.response);
+              } else {
+                reject(new Error('HTTP ' + xhr.status + ' for ' + url));
+              }
+            };
+            xhr.onerror = function () { reject(new Error('Network error for ' + url)); };
+            xhr.send();
+          });
+        }
+
+        function loadScript(src) {
+          return new Promise(function (resolve, reject) {
+            var script = document.createElement('script');
+            script.src = src;
+            script.async = true;
+            script.onload = function () { resolve(); };
+            script.onerror = function () { reject(new Error('Failed to load ' + src)); };
+            document.body.appendChild(script);
+          });
+        }
+
+        setProgress(1, 'Loading engine…');
+        var engineReady = fetchWithProgress('love.wasm?v=${loveWasmHash}', function (fraction) {
+          setProgress(1 + fraction * (ENGINE_SHARE - 1), 'Loading engine… ' + Math.round(fraction * 100) + '%');
+        }).catch(function (error) {
+          // Let the runtime fetch the engine itself if the preload failed.
+          console.warn('engine preload failed: ' + ((error && error.message) || error));
+          return null;
+        });
+        var packageReady = new Promise(function (resolve) { window.__sardoinkyPackageReady = resolve; });
+
+        Promise.all([engineReady, packageReady]).then(function (results) {
+          if (results[0]) Module.wasmBinary = results[0];
+          setProgress(ENGINE_SHARE, 'Loading game…');
+          return loadScript('love.js?v=${loveJsHash}');
+        }).then(function () {
+          window.Love(Module);
+        }).catch(function (error) {
+          showError(String((error && error.message) || error));
+        });
+
+        // Fit the canvas as soon as LÖVE sizes it, and reveal the game even if the
+        // first-frame message never arrives.
+        var fitTimer = setInterval(function () {
+          fitCanvas();
+          if (canvas.width > 300 || canvas.height > 150) {
+            clearInterval(fitTimer);
+            setTimeout(hideLoader, 20000);
+          }
+        }, 200);
+
+        document.addEventListener('touchmove', function (event) { event.preventDefault(); }, { passive: false });
+        document.addEventListener('gesturestart', function (event) { event.preventDefault(); });
+        window.addEventListener('keydown', function (event) {
+          if ([32, 37, 38, 39, 40].indexOf(event.keyCode) > -1) event.preventDefault();
+        }, false);
       })();
-    </script>`;
-html = html.replace('</body>', `${script}\n  </body>`);
-fs.writeFileSync(indexPath, html);
-fs.writeFileSync(path.join(output, '.nojekyll'), '');
-console.log('Customized responsive single-threaded web shell in web_dist/index.html');
+    </script>
+    <script src="game.js?v=${gameJsHash}" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
+  </body>
+</html>
+`;
+
+fs.writeFileSync(file('index.html'), html);
+fs.writeFileSync(file('.nojekyll'), '');
+console.log('Customized loading screen, canvas scaling, and web shell in web_dist/index.html');
