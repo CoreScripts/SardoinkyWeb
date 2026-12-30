@@ -48,6 +48,20 @@ if love and love.window and love.window.showMessageBox then
     end
 end
 
+-- The web shell keeps its loading bar up until the game has actually presented a frame.
+do
+    local present = love.graphics.present
+    local announced = false
+    love.graphics.present = function(...)
+        local result = present(...)
+        if not announced then
+            announced = true
+            print("[web] first frame presented")
+        end
+        return result
+    end
+end
+
 if love and love.graphics then
     local ok, renderer, version, vendor = pcall(love.graphics.getRendererInfo)
     if ok then

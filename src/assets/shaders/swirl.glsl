@@ -35,15 +35,10 @@ float gradientNoise(vec2 point) {
 }
 
 float layered(vec2 point) {
-    float total     = 0.0;
-    float amplitude = 0.5;
-    for (int i = 0; i < 4; i++) {
-        total += amplitude * gradientNoise(point);
-        point = vec2(point.x * 0.8 - point.y * 0.6,
-                     point.x * 0.6 + point.y * 0.8) * 2.03 + vec2(17.3, -9.1);
-        amplitude *= 0.5;
-    }
-    return total;
+    float total = 0.5 * gradientNoise(point);
+    point = vec2(point.x * 0.8 - point.y * 0.6,
+                 point.x * 0.6 + point.y * 0.8) * 2.03 + vec2(17.3, -9.1);
+    return total + 0.25 * gradientNoise(point);
 }
 
 vec4 effect(vec4 color, Image image, vec2 uv, vec2 screenPos) {
