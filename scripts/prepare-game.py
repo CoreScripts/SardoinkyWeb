@@ -238,6 +238,29 @@ do
     end
 end
 
+-- Saves live in the in-memory filesystem until the page pushes them to IndexedDB, and
+-- love.js only does that from a beforeunload handler that mobile browsers drop. Tell the
+-- page whenever a file is written so it can flush the save right away.
+do
+    for _, name in ipairs({"write", "remove"}) do
+        local original = love.filesystem[name]
+
+        if original then
+            love.filesystem[name] = function(...)
+                local results = {original(...)}
+
+                print("[web] files changed")
+
+                return unpack(results)
+            end
+        end
+    end
+
+    if love.filesystem.getSaveDirectory then
+        print("[web] save directory: " .. tostring(love.filesystem.getSaveDirectory()))
+    end
+end
+
 if love and love.graphics then
     local ok, renderer, version, vendor = pcall(love.graphics.getRendererInfo)
     if ok then

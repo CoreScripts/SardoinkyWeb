@@ -15,6 +15,16 @@ if (gameJs.includes("var REMOTE_PACKAGE_BASE = 'game.data';")) {
   fs.writeFileSync(file('game.js'), gameJs);
 }
 const gameJsHash = crypto.createHash('sha256').update(fs.readFileSync(file('game.js'))).digest('hex').slice(0, 12);
+
+// love.js only pushes the save files to IndexedDB from a beforeunload handler, which
+// iOS drops when the page is refreshed or closed. Export FS.syncfs so the page can
+// flush saves as they happen.
+let loveJs = fs.readFileSync(file('love.js'), 'utf8');
+const fsExport = 'Module["FS_createDataFile"]=FS.createDataFile;';
+if (loveJs.includes(fsExport) && !loveJs.includes('Module["syncfs"]')) {
+  loveJs = loveJs.replace(fsExport, `${fsExport}Module["syncfs"]=function(callback){FS.syncfs(false,callback||function(){})};`);
+  fs.writeFileSync(file('love.js'), loveJs);
+}
 const loveJsHash = crypto.createHash('sha256').update(fs.readFileSync(file('love.js'))).digest('hex').slice(0, 12);
 const loveWasmHash = crypto.createHash('sha256').update(fs.readFileSync(file('love.wasm'))).digest('hex').slice(0, 12);
 
@@ -83,6 +93,7 @@ const html = `<!doctype html>
         var ENGINE_SHARE = 20;
         var DATA_SHARE = 72;
         var FIRST_FRAME_MARKER = 'first frame presented';
+        var SAVE_MARKER = '[web] files changed';
         var started = false;
 
         function setProgress(percent, text) {
@@ -111,6 +122,7 @@ const html = `<!doctype html>
             logBox.scrollTop = logBox.scrollHeight;
           }
           if (text.indexOf(FIRST_FRAME_MARKER) !== -1) hideLoader();
+          if (text.indexOf(SAVE_MARKER) !== -1) schedulePersist();
           if (/Error:|stack traceback|Syntax error|assertion failed/i.test(text)) showError(text);
         }
 
@@ -144,6 +156,27 @@ const html = `<!doctype html>
           loader.classList.add('done');
           setTimeout(function () { loader.style.display = 'none'; }, 450);
         }
+
+        // Saves live in the in-memory filesystem until they are pushed to IndexedDB.
+        var persistTimer = 0;
+        function persist() {
+          if (typeof Module.syncfs !== 'function') return;
+          try {
+            Module.syncfs(function (error) { if (error && showLog) console.warn('save sync failed: ' + error); });
+          } catch (error) {
+            if (showLog) console.warn('save sync threw: ' + ((error && error.message) || error));
+          }
+        }
+        function schedulePersist() {
+          if (persistTimer) return;
+          persistTimer = setTimeout(function () { persistTimer = 0; persist(); }, 600);
+        }
+        window.addEventListener('pagehide', persist);
+        window.addEventListener('beforeunload', persist);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'hidden') persist();
+        });
+        setInterval(persist, 15000);
 
         // Phones get a smaller backing store: the full-screen backdrop shader and the
         // canvas blit dominate mobile GPUs, and the canvas is CSS-scaled to the screen.
