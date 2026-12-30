@@ -148,15 +148,6 @@ platform.os = "Web"
 package.preload["platform"] = function()
     return platform
 end
-
-local window = love.window
-if window then
-    local function identity()
-        return true
-    end
-    window.setMode = identity
-    window.setFullscreen = identity
-end
 '''
 
 
@@ -190,6 +181,8 @@ def patch_sources(lua_files: list[str]) -> list[str]:
     t.window.minheight = 450
     t.window.resizable = false
     t.window.fullscreen = false
+    t.window.highdpi = false
+    t.window.usedpiscale = false
     t.window.vsync = 1
 end
 '''
