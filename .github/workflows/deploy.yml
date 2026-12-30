@@ -110,12 +110,22 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -- src
           git add web_dist sardoinky.love
           if ! git diff --cached --quiet; then
             git commit -m "Build single-threaded web package [skip ci]"
-            git pull --rebase origin main
+            git pull --rebase --autostash origin main
             git push origin main
           fi
+
+      - name: Enable GitHub Pages
+        continue-on-error: true
+        run: |
+          curl -sS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            "https://api.github.com/repos/${{ github.repository }}/pages" \
+            -d '{"build_type":"workflow"}' || true
 
       - uses: actions/configure-pages@v5
 

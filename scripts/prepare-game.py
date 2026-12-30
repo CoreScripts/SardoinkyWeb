@@ -101,7 +101,7 @@ def make_src(original: Path) -> list[str]:
     for source in decompiled.rglob("*.lua"):
         target = src / source.relative_to(decompiled)
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
+        target.write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
     return sorted(str(p.relative_to(src)) for p in src.rglob("*.lua"))
 
 
@@ -133,6 +133,12 @@ package.preload["luasteam"] = function()
     return makeSteamStub()
 end
 
+package.preload["ffi"] = function()
+    return makeSteamStub()
+end
+
+Steam = makeSteamStub()
+
 local platform = {}
 platform.isWeb = true
 platform.isDev = false
@@ -154,6 +160,11 @@ end
 '''
 
 
+def write_lf(path: Path, text: str) -> None:
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+
+
 def patch_sources(lua_files: list[str]) -> list[str]:
     src = ROOT / "src"
     changed: list[str] = []
@@ -163,9 +174,9 @@ def patch_sources(lua_files: list[str]) -> list[str]:
         original = text
         text = re.sub(r'(\bnewSource\s*\([^)]*?)(["\'])stream\2', r'\1"static"', text)
         if text != original:
-            path.write_text(text, encoding="utf-8")
+            write_lf(path, text)
             changed.append(rel)
-    (src / "web.lua").write_text(WEB_STUB, encoding="utf-8")
+    write_lf(src / "web.lua", WEB_STUB)
     conf = '''function love.conf(t)
     t.identity = "sardoinky"
     t.title = "SARDOINKY"
@@ -182,10 +193,10 @@ def patch_sources(lua_files: list[str]) -> list[str]:
     t.window.vsync = 1
 end
 '''
-    (src / "conf.lua").write_text(conf, encoding="utf-8")
+    write_lf(src / "conf.lua", conf)
     main = (src / "main.lua").read_text(encoding="utf-8-sig")
     if 'require("web")' not in main:
-        (src / "main.lua").write_text('require("web")\n\n' + main, encoding="utf-8")
+        write_lf(src / "main.lua", 'require("web")\n\n' + main)
     changed.extend(["web.lua", "conf.lua", "main.lua"])
     return changed
 
