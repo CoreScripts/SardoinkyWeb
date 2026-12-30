@@ -148,6 +148,12 @@ platform.os = "Web"
 package.preload["platform"] = function()
     return platform
 end
+
+if love and love.window and love.window.showMessageBox then
+    love.window.showMessageBox = function()
+        return 1
+    end
+end
 '''
 
 
@@ -171,7 +177,7 @@ def patch_sources(lua_files: list[str]) -> list[str]:
     conf = '''function love.conf(t)
     t.identity = "sardoinky"
     t.title = "SARDOINKY"
-    t.version = "11.5"
+    t.version = "11.4"
     t.console = false
     t.window.title = "SARDOINKY"
     t.window.icon = "assets/icon.png"
