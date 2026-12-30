@@ -1,0 +1,22 @@
+{
+  "original_sha256": "b4e02f9fac88c0d467f13bc102f2fc01234c541d303129cec1a642141116a19c",
+  "packaged_sha256": "124260cc53b66b352ac07bd7678d78efbd0fac201588f7706c8034e3689cf41f",
+  "lua_files": 185,
+  "patched_files": [
+    "conf.lua",
+    "main.lua",
+    "resources.lua",
+    "web.lua"
+  ],
+  "native_dependencies_omitted": [
+    "love.dll",
+    "lua51.dll",
+    "luasteam.dll",
+    "steam_api64.dll",
+    "SDL2.dll",
+    "OpenAL32.dll",
+    "mpg123.dll",
+    "msvcp120.dll",
+    "msvcr120.dll"
+  ]
+}
