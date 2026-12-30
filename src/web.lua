@@ -41,12 +41,3 @@ platform.os = "Web"
 package.preload["platform"] = function()
     return platform
 end
-
-local window = love.window
-if window then
-    local function identity()
-        return true
-    end
-    window.setMode = identity
-    window.setFullscreen = identity
-end
