@@ -1,0 +1,129 @@
+name: Deploy Sardoinky to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Download LuaJIT Decompiler v2
+        run: |
+          New-Item -ItemType Directory -Force tools | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/marsinator358/luajit-decompiler-v2/releases/download/Mar_24_2024/luajit-decompiler-v2.exe" -OutFile "tools/luajit-decompiler-v2.exe"
+          $hash = (Get-FileHash "tools/luajit-decompiler-v2.exe" -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "d98fedf8041df653904db28a1daaf65ce355487307ae49c573ae94491140bb6a") {
+            throw "Unexpected decompiler checksum: $hash"
+          }
+
+      - name: Extract, decompile, patch, and package
+        run: python scripts/prepare-game.py --decompiler tools/luajit-decompiler-v2.exe
+
+      - name: Upload generated source
+        uses: actions/upload-artifact@v4
+        with:
+          name: sardoinky-src
+          path: src/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Commit generated source and patch manifest
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src sardoinky.love sardoinky.original.love build/patch-manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Add decompiled web-patched game source [skip ci]"
+            git push origin main
+          fi
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: sardoinky-src
+          path: src/
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Package source into sardoinky.love
+        run: python3 scripts/prepare-game.py --package-only
+
+      - name: Install love.js
+        run: npm install --no-save --no-package-lock love.js@11.4.1
+
+      - name: Build single-threaded WebAssembly package
+        run: npx love.js -c -t "Sardoinky" -m 134217728 sardoinky.love web_dist
+
+      - name: Customize responsive web shell
+        run: node scripts/customize-shell.mjs
+
+      - name: Verify single-threaded package
+        run: |
+          test -f web_dist/index.html
+          test -f web_dist/love.wasm
+          test -f web_dist/game.data
+          ! find web_dist -name 'coi-serviceworker.js' -o -name 'love.worker.js' | grep .
+          ! grep -R -E 'Cross-Origin-(Opener|Embedder)-Policy' web_dist
+
+      - name: Upload generated web package
+        uses: actions/upload-artifact@v4
+        with:
+          name: web_dist
+          path: web_dist/
+          retention-days: 7
+
+      - name: Commit web package
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web_dist sardoinky.love
+          if ! git diff --cached --quiet; then
+            git commit -m "Build single-threaded web package [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web_dist/
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
