@@ -101,7 +101,10 @@ def make_src(original: Path) -> list[str]:
     for source in decompiled.rglob("*.lua"):
         target = src / source.relative_to(decompiled)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(source.read_bytes().replace(b"\r\n", b"\n"))
+        data = source.read_bytes().replace(b"\r\n", b"\n")
+        if data.startswith(b"\xef\xbb\xbf"):
+            data = data[3:]
+        target.write_bytes(data)
     return sorted(str(p.relative_to(src)) for p in src.rglob("*.lua"))
 
 
