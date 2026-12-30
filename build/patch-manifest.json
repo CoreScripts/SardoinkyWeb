@@ -1,8 +1,9 @@
 {
   "original_sha256": "b4e02f9fac88c0d467f13bc102f2fc01234c541d303129cec1a642141116a19c",
-  "packaged_sha256": "b0cb51cf17952607958ce43e23415a848ef88c82d8710297f1cbc12b69677e1e",
+  "packaged_sha256": "b961a0d90dadff249a6d810e20f25c6ded5ee5a3c214081c806e164ba0357c58",
   "lua_files": 185,
   "patched_files": [
+    "assets/shaders/swirl.glsl",
     "conf.lua",
     "main.lua",
     "pickles.lua",
