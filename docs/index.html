@@ -134,6 +134,9 @@
         var saveDirty = false;
 
         function persist(force) {
+          // love.js runs its own load-time sync before the game boots; a second sync
+          // started from here while that one is in flight breaks it.
+          if (!started) return;
           if (!saveDirty && !force) return;
           if (typeof Module.syncfs !== 'function') return;
           if (syncBusy) { syncQueued = true; return; }
@@ -279,6 +282,6 @@
         }, false);
       })();
     </script>
-    <script src="game.js?v=f0fddfbdd1ba" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
+    <script src="game.js?v=c9beefe2a87a" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
   </body>
 </html>
