@@ -96,6 +96,34 @@ const html = `<!doctype html>
         var SAVE_MARKER = '[web] files changed';
         var started = false;
 
+        // iOS keeps every Web Audio context suspended until a user gesture, and the LÖVE
+        // runtime creates its context while loading (before any tap). Remember the contexts
+        // and resume them on the first press.
+        var audioContexts = [];
+        ['AudioContext', 'webkitAudioContext'].forEach(function (name) {
+          var Original = window[name];
+          if (!Original) return;
+          function Tracked() {
+            var context = new (Function.prototype.bind.apply(Original, [null].concat(Array.prototype.slice.call(arguments))))();
+            audioContexts.push(context);
+            return context;
+          }
+          Tracked.prototype = Original.prototype;
+          window[name] = Tracked;
+        });
+        function unlockAudio() {
+          for (var index = 0; index < audioContexts.length; index++) {
+            if (audioContexts[index].state === 'suspended') audioContexts[index].resume();
+          }
+        }
+        ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'click'].forEach(function (type) {
+          window.addEventListener(type, unlockAudio, true);
+        });
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') unlockAudio();
+        });
+        window.__sardoinkyAudio = audioContexts;
+
         function setProgress(percent, text) {
           var value = Math.max(0, Math.min(100, percent));
           loaderFill.style.width = value.toFixed(1) + '%';
