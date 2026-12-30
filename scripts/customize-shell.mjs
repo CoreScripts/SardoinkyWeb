@@ -164,6 +164,9 @@ const html = `<!doctype html>
         var saveDirty = false;
 
         function persist(force) {
+          // love.js runs its own load-time sync before the game boots; a second sync
+          // started from here while that one is in flight breaks it.
+          if (!started) return;
           if (!saveDirty && !force) return;
           if (typeof Module.syncfs !== 'function') return;
           if (syncBusy) { syncQueued = true; return; }
