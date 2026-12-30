@@ -157,43 +157,6 @@ if love and love.window and love.window.showMessageBox then
         return 1
     end
 end
-
--- Diagnose GL resource failures with the offending arguments and a traceback.
-if love and love.graphics then
-    local function describe(value)
-        if type(value) == "string" then
-            return '"' .. value .. '"'
-        end
-        return type(value)
-    end
-    for _, name in ipairs({"newImage", "newCanvas", "newShader", "newFont"}) do
-        local original = love.graphics[name]
-        if original then
-            love.graphics[name] = function(...)
-                local result = {pcall(original, ...)}
-                if not result[1] then
-                    print("[web] love.graphics." .. name .. " failed: " .. tostring(result[2]))
-                    local args = {}
-                    for index = 1, select("#", ...) do
-                        args[#args + 1] = describe((select(index, ...)))
-                    end
-                    print("[web] args: " .. table.concat(args, ", "))
-                    print(debug.traceback("", 2))
-                    error(result[2], 0)
-                end
-                return unpack(result, 2, #result)
-            end
-        end
-    end
-    local ok, renderer, version, vendor = pcall(love.graphics.getRendererInfo)
-    if ok then
-        print("[web] renderer: " .. tostring(renderer) .. " / " .. tostring(version) .. " / " .. tostring(vendor))
-    end
-    local limits = love.graphics.getSystemLimits()
-    for key, value in pairs(limits) do
-        print("[web] limit " .. tostring(key) .. " = " .. tostring(value))
-    end
-end
 '''
 
 
@@ -210,6 +173,9 @@ def patch_sources(lua_files: list[str]) -> list[str]:
         text = path.read_text(encoding="utf-8-sig")
         original = text
         text = re.sub(r'(\bnewSource\s*\([^)]*?)(["\'])stream\2', r'\1"static"', text)
+        # WebGL 1 cannot generate mipmaps for non-power-of-two textures.
+        text = re.sub(r'mipmaps\s*=\s*true', 'mipmaps = false', text)
+        text = re.sub(r'(?m)^[^\n]*:setMipmapFilter\([^\n]*', '-- mipmap filtering disabled for WebGL 1', text)
         if text != original:
             write_lf(path, text)
             changed.append(rel)
