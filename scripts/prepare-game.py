@@ -158,6 +158,50 @@ if love and love.window and love.window.showMessageBox then
     end
 end
 
+-- The web shell picks a backing-store size for the device and passes it as --res WxH.
+-- Phones get a smaller canvas: the full-screen passes cost the most there, and the
+-- page scales the canvas up to the viewport anyway.
+do
+    local target
+
+    if type(arg) == "table" then
+        for index = 1, #arg do
+            if arg[index] == "--res" and type(arg[index + 1]) == "string" then
+                target = arg[index + 1]
+            end
+        end
+    end
+
+    local width, height = (target or ""):match("^(%d+)x(%d+)$")
+    width, height = tonumber(width), tonumber(height)
+
+    if width and height and width >= 320 and height >= 180 and love and love.timer and love.timer.step then
+        local applied = false
+        local step = love.timer.step
+
+        love.timer.step = function(...)
+            if not applied then
+                applied = true
+
+                local currentWidth, currentHeight = love.graphics.getDimensions()
+
+                if currentWidth ~= width or currentHeight ~= height then
+                    local ok, message = pcall(love.window.setMode, width, height, {
+                        fullscreen = false,
+                        resizable = false,
+                        vsync = 1,
+                        highdpi = false,
+                        usedpiscale = false
+                    })
+                    print("[web] render size " .. width .. "x" .. height .. (ok and "" or (" (setMode failed: " .. tostring(message) .. ")")))
+                end
+            end
+
+            return step(...)
+        end
+    end
+end
+
 -- The web shell keeps its loading bar up until the game has actually presented a frame.
 do
     local present = love.graphics.present

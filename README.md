@@ -11,9 +11,9 @@ The original `sardoinky.love` was extracted from the appended ZIP payload of the
 - Replaces the LuaSteam/FFI integration with a recursive, callable Steam stub. Achievement and persona calls therefore remain safe offline.
 - Detects the web runtime explicitly and replaces unsupported window operations with no-ops.
 - Changes streamed music sources to static sources for single-threaded audio compatibility.
-- Uses a fixed 1280×720 virtual canvas with `t.identity = "sardoinky"` so LÖVE writes saves to IndexedDB.
+- Uses a fixed virtual canvas with `t.identity = "sardoinky"` so LÖVE writes saves to IndexedDB.
 - Generates `web_dist/` with a plain loading bar and status line, and a canvas that scales itself to fit any viewport.
-- Web performance: half-resolution render target, the CRT composite pass off by default (still available in the in-game settings), and a cheaper backdrop swirl shader.
+- Web performance: the render target adapts to the device (about 1.5× the screen's short side, capped at 1280×720; `?res=1280x720` overrides it), the CRT composite pass is off by default (still available in the in-game settings), and the backdrop swirl shader uses two octaves instead of four.
 - Deploys the generated site to GitHub Pages.
 
 ## Build locally
