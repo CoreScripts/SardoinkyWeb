@@ -125,8 +125,18 @@
           setTimeout(function () { loader.style.display = 'none'; }, 450);
         }
 
+        // Phones get a smaller backing store: the full-screen backdrop shader and the
+        // canvas blit dominate mobile GPUs, and the canvas is CSS-scaled to the screen.
+        function pickResolution() {
+          var override = new URLSearchParams(location.search).get('res');
+          if (override && /^\d{3,4}x\d{3,4}$/.test(override)) return override;
+          var shortSide = Math.min(screen.width || 1024, screen.height || 768);
+          var width = Math.max(640, Math.min(1280, Math.round(shortSide * 1.5)));
+          return width + 'x' + Math.round(width * 9 / 16);
+        }
+
         var Module = {
-          arguments: ['./game.love'],
+          arguments: ['./game.love', '--res', pickResolution()],
           INITIAL_MEMORY: 134217728,
           canvas: canvas,
           print: function (text) { append('out', [text]); },
@@ -210,15 +220,16 @@
           showError(String((error && error.message) || error));
         });
 
-        // Fit the canvas as soon as LÖVE sizes it, and reveal the game even if the
-        // first-frame message never arrives.
-        var fitTimer = setInterval(function () {
-          fitCanvas();
-          if (canvas.width > 300 || canvas.height > 150) {
-            clearInterval(fitTimer);
-            setTimeout(hideLoader, 20000);
-          }
-        }, 200);
+        // Fit the canvas whenever LÖVE sizes it (including the render size the game picks at
+        // startup), and reveal the page even if the first-frame message never arrives.
+        var fitted = '';
+        var watchdog = false;
+        setInterval(function () {
+          if (canvas.width <= 300 && canvas.height <= 150) return;
+          var size = canvas.width + 'x' + canvas.height;
+          if (size !== fitted) { fitted = size; fitCanvas(); }
+          if (!watchdog) { watchdog = true; setTimeout(hideLoader, 20000); }
+        }, 250);
 
         document.addEventListener('touchmove', function (event) { event.preventDefault(); }, { passive: false });
         document.addEventListener('gesturestart', function (event) { event.preventDefault(); });
@@ -227,6 +238,6 @@
         }, false);
       })();
     </script>
-    <script src="game.js?v=718f13225d05" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
+    <script src="game.js?v=d41995c11109" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
   </body>
 </html>
