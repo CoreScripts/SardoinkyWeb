@@ -26,6 +26,12 @@ package.preload["luasteam"] = function()
     return makeSteamStub()
 end
 
+package.preload["ffi"] = function()
+    return makeSteamStub()
+end
+
+Steam = makeSteamStub()
+
 local platform = {}
 platform.isWeb = true
 platform.isDev = false
