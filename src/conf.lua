@@ -1,7 +1,7 @@
 function love.conf(t)
     t.identity = "sardoinky"
     t.title = "SARDOINKY"
-    t.version = "11.5"
+    t.version = "11.4"
     t.console = false
     t.window.title = "SARDOINKY"
     t.window.icon = "assets/icon.png"

@@ -41,3 +41,9 @@ platform.os = "Web"
 package.preload["platform"] = function()
     return platform
 end
+
+if love and love.window and love.window.showMessageBox then
+    love.window.showMessageBox = function()
+        return 1
+    end
+end
