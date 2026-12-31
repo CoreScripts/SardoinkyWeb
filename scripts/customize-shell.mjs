@@ -32,7 +32,14 @@ if (loveJs.includes(fsExport) && !loveJs.includes('Module["syncfs"]')) {
 const loveJsHash = crypto.createHash('sha256').update(fs.readFileSync(file('love.js'))).digest('hex').slice(0, 12);
 const loveWasmHash = crypto.createHash('sha256').update(fs.readFileSync(file('love.wasm'))).digest('hex').slice(0, 12);
 
-const html = `<!doctype html>
+// index.html loads everything relative to itself. singlefile.html is a copy that can be
+// saved anywhere and played on its own: it pulls the same files from a CDN instead,
+// trying raw.githack.com (correct MIME types) and falling back to raw.githubusercontent.com.
+const LOCAL_BASES = "['']";
+const CDN_BASES = "['https://raw.githack.com/CoreScripts/SardoinkyWeb/main/docs/', 'https://raw.githubusercontent.com/CoreScripts/SardoinkyWeb/main/docs/']";
+
+function buildHtml(assetBases) {
+  return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
@@ -98,6 +105,8 @@ const html = `<!doctype html>
         var DATA_SHARE = 72;
         var FIRST_FRAME_MARKER = 'first frame presented';
         var SAVE_MARKER = '[web] files changed';
+        var ASSET_BASES = ${assetBases};
+        var assetBase = '';
         var started = false;
 
         // iOS keeps every Web Audio context suspended until a user gesture, and the LÖVE
@@ -254,6 +263,7 @@ const html = `<!doctype html>
           arguments: ['./game.love', '--res', pickResolution()],
           INITIAL_MEMORY: 134217728,
           canvas: canvas,
+          locateFile: function (path) { return assetBase + path; },
           print: function (text) { append('out', [text]); },
           printErr: function (text) { append('err', [text]); },
           setStatus: function (text) {
@@ -304,31 +314,51 @@ const html = `<!doctype html>
           });
         }
 
-        function loadScript(src) {
-          return new Promise(function (resolve, reject) {
+        // Scripts are fetched as text and run inline, so a source that serves JavaScript
+        // with the wrong Content-Type (raw.githubusercontent.com uses text/plain) still works.
+        function loadInlineScript(url) {
+          return fetch(url).then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
+            return response.text();
+          }).then(function (source) {
             var script = document.createElement('script');
-            script.src = src;
-            script.async = true;
-            script.onload = function () { resolve(); };
-            script.onerror = function () { reject(new Error('Failed to load ' + src)); };
+            script.textContent = source;
             document.body.appendChild(script);
           });
         }
 
-        setProgress(1, 'Loading engine…');
-        var engineReady = fetchWithProgress('love.wasm?v=${loveWasmHash}', function (fraction) {
-          setProgress(1 + fraction * (ENGINE_SHARE - 1), 'Loading engine… ' + Math.round(fraction * 100) + '%');
-        }).catch(function (error) {
-          // Let the runtime fetch the engine itself if the preload failed.
-          console.warn('engine preload failed: ' + ((error && error.message) || error));
-          return null;
-        });
-        var packageReady = new Promise(function (resolve) { window.__sardoinkyPackageReady = resolve; });
+        function pickBase() {
+          if (ASSET_BASES.length < 2) return Promise.resolve(ASSET_BASES[0] || '');
 
-        Promise.all([engineReady, packageReady]).then(function (results) {
+          var index = 0;
+          function attempt() {
+            if (index >= ASSET_BASES.length) return Promise.reject(new Error('No reachable source for the game files'));
+            var candidate = ASSET_BASES[index++];
+            return fetch(candidate + 'game.js', { method: 'GET' }).then(function (response) {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return candidate;
+            }).catch(attempt);
+          }
+          return attempt();
+        }
+
+        setProgress(1, ASSET_BASES.length > 1 ? 'Connecting…' : 'Loading engine…');
+        pickBase().then(function (base) {
+          assetBase = base;
+          setProgress(1, 'Loading engine…');
+          var engineReady = fetchWithProgress(assetBase + 'love.wasm?v=${loveWasmHash}', function (fraction) {
+            setProgress(1 + fraction * (ENGINE_SHARE - 1), 'Loading engine… ' + Math.round(fraction * 100) + '%');
+          }).catch(function (error) {
+            // Let the runtime fetch the engine itself if the preload failed.
+            console.warn('engine preload failed: ' + ((error && error.message) || error));
+            return null;
+          });
+          var packageReady = loadInlineScript(assetBase + 'game.js?v=${gameJsHash}');
+          return Promise.all([engineReady, packageReady]);
+        }).then(function (results) {
           if (results[0]) Module.wasmBinary = results[0];
           setProgress(ENGINE_SHARE, 'Loading game…');
-          return loadScript('love.js?v=${loveJsHash}');
+          return loadInlineScript(assetBase + 'love.js?v=${loveJsHash}');
         }).then(function () {
           window.Love(Module);
         }).catch(function (error) {
@@ -353,13 +383,15 @@ const html = `<!doctype html>
         }, false);
       })();
     </script>
-    <script src="game.js?v=${gameJsHash}" onload="window.__sardoinkyPackageReady &amp;&amp; window.__sardoinkyPackageReady()"></script>
   </body>
 </html>
 `;
+}
 
+const html = buildHtml(LOCAL_BASES);
 fs.writeFileSync(file('index.html'), html);
+fs.writeFileSync(file('singlefile.html'), buildHtml(CDN_BASES));
 fs.writeFileSync(file('.nojekyll'), '');
 // love.js's stock page theme is not used by the shell written above.
 fs.rmSync(path.join(output, 'theme'), { recursive: true, force: true });
-console.log('Customized loading screen, canvas scaling, and web shell in web_dist/index.html');
+console.log('Customized loading screen, canvas scaling, and web shell in web_dist/index.html and singlefile.html');
